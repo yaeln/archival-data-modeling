@@ -56,6 +56,14 @@ The example also demonstrates the parts that are easy to get wrong — the Docum
 
 ---
 
+## Recipes
+
+Applications of the method to specific shapes of material.
+
+- [`recipes/book-index.md`](recipes/book-index.md) — indexing a book. Why page numbers are *not* documents, the table shapes for mentions and kinship, and how a printed index falls out of the data. `recipes/make_index.py` generates it.
+
+---
+
 ## The three transferable commitments
 
 1. Model the documentation event, not the file.
