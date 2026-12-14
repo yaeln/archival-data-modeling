@@ -58,6 +58,9 @@ Independent of the mentions table and far more valuable: this is the family grap
 
 ## Starting from GEDCOM
 
+> If the research lives in **one** database rather than several files, identities are already reconciled and the cross-file step below does not apply. See [`genealogy-book-project.md`](genealogy-book-project.md) for that case worked end to end.
+
+
 If the research already exists as GEDCOM — as genealogical work usually does — **the authority file is not something you build. You already have it.** GEDCOM carries every individual with a stable xref, names, dates, places, and the full parent/child/spouse structure. That is `persons.csv`, `relations.csv` and most of `places.csv`, for free.
 
 This reverses the workflow. Instead of reading the book and typing names as you meet them:
@@ -79,7 +82,7 @@ Then the only work left is `mentions.csv` — and even that gets easier, because
 
 **It does not normalise dates.** `ABT 1943` and `BET 1903 AND 1906` are copied verbatim into `birth_date` / `death_date`; the `*_year` column is filled only when a single unambiguous four-digit year is present. An approximate date silently rounded into a precise one is a fabricated fact.
 
-**It does not merge people across files.** Four family GEDCOMs will overlap — families marry, and the same human appears in two researchers' files under two xrefs. GEDCOM has no way to say *this `@I45@` and that `@I203@` are one person*; only you do. So the converter assigns each file's individuals their own identifiers and writes `candidates.csv`:
+**It does not merge people across files.** Separate family GEDCOMs will overlap — families marry, and the same human appears in two researchers' files under two xrefs. GEDCOM has no way to say *this `@I45@` and that `@I203@` are one person*; only you do. So the converter assigns each file's individuals their own identifiers and writes `candidates.csv`:
 
 ```
 id,person_a_ref,person_b_ref,name,a_source,b_source,a_birth,b_birth,signal,decision

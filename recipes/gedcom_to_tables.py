@@ -11,8 +11,13 @@ Design commitments, which are the point rather than incidental:
   * Source values are kept exactly. GEDCOM dates ("ABT 1901", "BET 1900 AND
     1905") are copied verbatim into *_date; a *_year column is filled only when
     a single unambiguous 4-digit year is present. Nothing is silently normalised.
-  * Provenance travels. Every row keeps source_file and source_xref, so any
-    value can be traced back to the GEDCOM it came from.
+  * Provenance travels. Every row keeps source_file and source_xref, plus
+    source_uid when the exporting program supplies a stable _UID (Legacy does),
+    which survives re-export even when the @I..@ xrefs are renumbered.
+  * Unrecognised custom tags are passed through, not interpreted. _PPEXCLUDE
+    becomes a source_ppexclude flag with no assumed meaning: guessing that a
+    vendor tag means "private" would be exactly the silent data decision this
+    method exists to prevent. Confirm what it means, then act on it.
   * Identity is never merged automatically. Each file's individuals get their
     own project identifiers; cross-file matches are *reported* for a human to
     adjudicate, never collapsed.
@@ -171,8 +176,10 @@ def main():
                 "sex": sub(rec, "SEX"),
                 "birth_date": bdate, "birth_year": clean_year(bdate), "birth_place_ref": place_ref(bplace),
                 "death_date": ddate, "death_year": clean_year(ddate), "death_place_ref": place_ref(dplace),
-                "access": "public",
+                "access": "",
                 "source_file": src, "source_xref": xref,
+                "source_uid": sub(rec, "_UID"),
+                "source_ppexclude": "y" if any(t == "_PPEXCLUDE" for _, t, _ in rec["lines"]) else "",
             }
             persons.append(row)
             by_file[src].append(row)
@@ -218,7 +225,8 @@ def main():
     write("persons.csv", persons,
           ["id", "entity_type", "given_name", "family_name", "name_variants", "sex",
            "birth_date", "birth_year", "birth_place_ref", "death_date", "death_year",
-           "death_place_ref", "access", "source_file", "source_xref"])
+           "death_place_ref", "access", "source_file", "source_xref", "source_uid",
+           "source_ppexclude"])
     write("relations.csv", relations,
           ["id", "entity_type", "person_a_ref", "relation", "person_b_ref", "date",
            "confidence", "source_file", "source_xref"])

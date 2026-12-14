@@ -1,8 +1,8 @@
-# A to Z: turning a multi-volume genealogy into a linked archive
+# A to Z: *Intertwining Generations* as a linked archive
 
-A complete walkthrough for *Intertwining Generations* — four volumes of genealogical research, full family trees, built on four family GEDCOMs. Everything here generalises to any multi-volume work with people in it.
+Four volumes, eleven families, one genealogical database of 19,051 people. This guide describes the actual project; it generalises to any multi-volume genealogical work.
 
-**Read this first, do nothing else, then come back.** The order matters more than the tooling.
+**Read it through once before doing anything.** The order matters more than the tooling, and one phase can make another unnecessary.
 
 ---
 
@@ -10,185 +10,182 @@ A complete walkthrough for *Intertwining Generations* — four volumes of geneal
 
 The stated goal is an index. The index is the small half.
 
-What the four GEDCOMs plus four volumes contain, once modelled, is a **knowledge graph of a family across generations** — who existed, who was related to whom, where they were, when, and where in the printed work each of them is discussed. An index is one view of that. So are a kinship network, a migration map, a timeline, and the question no index can answer: *who is in the family but barely in the book.*
+What the database plus the four volumes contain, once modelled, is a **knowledge graph of eleven intertwined families across four centuries** — who existed, who married whom, where they were, when, and where in the printed work each is discussed. An index is one view of it. So are the kinship network, the migration map, the timeline, and the question no index can answer: *who is in the family but barely in the book.*
 
-The reason to do it in this order — model first, index second — is that the index falls out of the model for free, while a model cannot be recovered from an index.
-
----
-
-## Before you start: three decisions
-
-**1. Are the volumes available as text?** PDF with a text layer, Word, LaTeX, anything searchable. This single fact changes the effort by an order of magnitude: with text you can generate candidate mentions by matching the GEDCOM name list against the pages and have a human confirm them; without it, every mention is read and typed. Find out before planning anything.
-
-**2. Who adjudicates?** Some questions have no answer in any file — *is the Riva on page 63 the same Riva as in the Weiss tree?* Only your grandmother knows, and that knowledge is not written down anywhere. Her time is the scarce resource; design the work so her attention goes only to questions nobody else can answer.
-
-**3. What counts as "mentioned"?** Decide once, write it down, never revisit. A suggested vocabulary is below. The commonest failure in a project like this is a halfway change of convention in volume 3.
+Model first, index second — because the index falls out of the model for free, and a model cannot be recovered from an index.
 
 ---
 
-## Phase 0 — Setup
+## What you have
 
-```bash
-git clone https://github.com/yaeln/archival-data-modeling
-cd archival-data-modeling
-mkdir -p ~/gen/tables ~/gen/gedcoms          # put the four .ged files in gedcoms/
-```
+**`hacohen20261214.ged`** — despite the filename, this is the whole database, not one family. Exported from Legacy 9.0.
 
-If you use Claude Code, also install the method as a skill so it is present in every session:
-
-```bash
-git clone https://github.com/yaeln/archival-data-modeling ~/.claude/skills/archival-data-modeling
-```
-
-Read [`SKILL.md`](../SKILL.md) once. It is short. The rest of this guide assumes the three directives.
-
----
-
-## Phase 1 — Parse the GEDCOMs
-
-```bash
-python3 recipes/gedcom_to_tables.py ~/gen/gedcoms/*.ged --project Gen --out ~/gen/tables
-```
-
-You now have, without having read a page:
-
-| File | What it holds |
+| | |
 |---|---|
-| `persons.csv` | every individual, with name variants, dates, places, `source_file`, `source_xref` |
-| `relations.csv` | `married_to` and `child_of`, from the FAM records |
-| `places.csv` | every distinct `PLAC` string, deduplicated |
-| `candidates.csv` | people who may be the same human in two different GEDCOMs |
+| Individuals | 19,051 |
+| Families (FAM records) | 6,929 |
+| Distinct surnames | 4,123 |
+| Births spanning | 1570 – 2026 |
+| Connected components | 83 — but **18,262 people sit in one**; 48 are unconnected singletons |
 
-**Sanity-check the counts against what your grandmother expects.** If a GEDCOM has 400 individuals and the converter reports 60, something is wrong with the file, not with her research.
+That last row matters: this is **one tree**, already reconciled. The eleven families are branches of a single identity space, not four separate files to be merged. Whatever cross-family identity work exists was done inside Legacy over many years.
 
-> ⚠️ **The converter overwrites its output directory.** Once you begin hand-editing these tables, never re-run it over them. Re-run into a *fresh* directory and diff.
+### The eleven families, by volume
+
+| Volume | Families | Starts at page |
+|---|---|---|
+| **I** | HaCohen · Pappe · Kachurin/Katzurin | 1 · 141 · 289 |
+| **II** | Stawski · Wulf Yitschak Pappe branch · Rosenman | 3 · 65 · 193 |
+| **III** | Himmelfarb · Kupperman/Finzi · Teperberg · Feder | 3 · 97 · 149 · 253 |
+| **IV** | Shwartz/Schwartz, then Glossary and Bibliography | 3 · 345 · 353 |
+
+**Page numbers restart in every volume.** Page 193 is Rosenman in Volume II and something else in Volume I. `volume` is therefore a required column, not a convenience — locators print as `2:193`.
+
+Each family also has its own Appendix section.
 
 ---
 
-## Phase 2 — Reconcile the four families
+## Phase 0 — Find the index that may already exist
 
-This is the intellectual centre of the whole project, and it is the one thing four separate genealogies structurally cannot do for themselves.
+Volume I's acknowledgements record that *"Gilboa, my niece Rachel Sasson's husband, created a comprehensive digital index for both versions of the book."*
 
-Four family trees overlap: families marry. The same human appears in two researchers' GEDCOMs under two xrefs, with slightly different dates and spellings. **GEDCOM has no way to say *this `@I45@` and that `@I203@` are one person.*** Only a human does.
+**Chase this before recording a single mention.** If it exists in any structured form — a spreadsheet, an InDesign index, a Word concordance — it may already be most of `mentions.csv`, turning phase 4 from months of reading into a conversion. Ask also what *"both versions"* means; if there is a Hebrew edition, its page numbers differ and the mentions table needs an edition column too.
 
-So the converter never merges. It reports:
+---
 
-```
-id,person_a_ref,person_b_ref,name,a_source,b_source,a_birth,b_birth,signal,decision
-Gen.Cand.0001,Gen.Per.0003,Gen.Per.0004,Ilse Hollander,hollander.ged,weiss.ged,4 SEP 1928,4 SEP 1928,same birth year,
-```
-
-Fill the `decision` column with `same`, `different`, or `unsure`. Then:
+## Phase 1 — Parse the GEDCOM
 
 ```bash
-python3 recipes/apply_concordance.py --dir ~/gen/tables --dry-run   # look first
-python3 recipes/apply_concordance.py --dir ~/gen/tables
+python3 recipes/gedcom_to_tables.py hacohen20261214.ged --project IG --out ~/ig/tables
 ```
 
-This writes a `same_as` column pointing duplicates at one canonical row. **Nothing is deleted.** Both rows survive, each keeping its own source, so the fact that two researchers documented the same person independently stays visible — and the decision is reversible: clear the `decision`, run again, the links disappear.
+Verified on the real file:
 
-Everything downstream resolves through `same_as`, so a mention recorded against either duplicate lands under one heading in the index.
+```
+19051 individuals, 6929 families
+persons.csv    19051 rows
+relations.csv  30963 rows   (25,010 child_of + 5,953 married_to)
+places.csv      1400 rows
+```
 
-**Do this before recording a single mention.** Every mention attached to the wrong one of two duplicates is a thing you will have to find again later.
+`validate.py` over the result: **51,414 entities, 71,846 links, all references resolve.**
 
-Leave `unsure` as `unsure`. An honest unresolved identity is a finding; a guessed one is a fabrication that will be cited.
+No `candidates.csv` is produced, because there is only one source file — the cross-file reconciliation phase does not apply here.
+
+### What the converter keeps, and why
+
+- **`source_uid`** — Legacy writes a stable `_UID` on every individual, and all 19,051 are distinct. Unlike the `@I…@` xref, this survives re-export after your grandmother edits her database. **It is the durable join key between her working file and these tables.**
+- **`source_xref`** — the xref as exported, for tracing a row back to this specific export.
+- **`source_ppexclude`** — 12,328 individuals carry Legacy's `_PPEXCLUDE` tag. The converter records its presence and assumes *nothing* about its meaning. It is most likely "exclude from the Potential Problems report", which is about data checking, not privacy — but confirm with her before anyone treats it as either.
+- **Dates verbatim.** 12,124 people have a birth date; 536 of those are too approximate for an unambiguous year (`ABT 1861`, `BET 1903 AND 1906`). Those keep the raw string and leave `birth_year` empty. An approximate date silently rounded into a precise one is a fabricated fact, and in genealogy it propagates into other people's research.
+
+> ⚠️ **The converter overwrites its output directory.** Once you edit these tables by hand, re-run only into a fresh directory, then diff.
+
+---
+
+## Phase 2 — Connect the book to the database
+
+This replaces cross-file reconciliation, and it is the intellectual centre of the project.
+
+The book and the GEDCOM are two descriptions of the same people, with **no identifier in common**.
+
+**The book uses d'Aboville descendant numbering.** From the Reader's Guide: `1.2.1.1` is the first child of `1.2.1`. Crucially — *"individuals in different chapters may have been assigned the same number, but duplications never occur within the same chapter."* The numbers are unique **per family, not per book**.
+
+**So the project identifier should be the family prefix plus the printed number:**
+
+```
+Schwartz.4.2.5        HaCohen.1.3        Rosenman.2.1.4
+```
+
+Globally unique, already in print, and readable in both directions — a reader goes from page to data and back. Your grandmother arrived at the method's informative-identifier rule independently, decades ago; use hers rather than inventing one.
+
+That gives `persons.csv` a `book_id` column, and the work of phase 2 is filling it. Suggested approach:
+
+1. **Chapter by chapter**, because d'Aboville numbers are scoped to a chapter anyway.
+2. Match on **surname + given name + birth year**, which will resolve the large majority automatically.
+3. Leave the rest for a human. Name spellings differ deliberately (below), and many early people have no dates at all.
+4. A person in the book with no GEDCOM row, or vice versa, is itself a finding worth reporting back to her.
+
+**Do this before recording mentions.** A mention attached to the wrong person is a thing you have to find again later.
 
 ---
 
 ## Phase 3 — Clean the places
 
-GEDCOM `PLAC` strings are free text and genealogists are inconsistent. Expect `Brno, Moravia, Czechoslovakia` and `Brno, Czechoslovakia` as two rows, plus literal junk like `Unknown`.
+1,400 distinct `PLAC` strings. Legacy also emits 1,635 `_PLAC_DEFN` records, which may carry her own place definitions — worth examining before hand-editing.
 
-The converter deduplicates exact strings only, because merging them is a judgement. Fix `places.csv` by hand: set a canonical `name`, keep `source_string` untouched, delete nothing. Then reconcile against GeoNames or Wikidata — fill `wikidata_qid`, `latitude`, `longitude` — and the map is free later.
+Expect variants of one town, and literal junk. Set a canonical `name`, never touch `source_string`, delete nothing. Then reconcile against GeoNames or Wikidata to fill `wikidata_qid`, `latitude`, `longitude`, and the map comes free.
 
-For a family that moved across the collapse of empires, note that place *names* changed under the people standing still. The `source_string` is historical evidence; the coordinate is the modern handle. Keep both.
+For families who moved across the collapse of empires, note that place *names* changed under people standing still. The `source_string` is historical evidence; the coordinate is the modern handle. Keep both.
 
 ---
 
 ## Phase 4 — Record the mentions
 
-The only substantial manual work, and the thing that turns four books into an archive.
-
-### The table
+The substantial manual work — unless phase 0 found an existing index.
 
 ```
 mentions.csv
 id, subject_ref, volume, page, mention_type, chapter_ref, confidence, note
 ```
 
-- **`subject_ref`** points at a person, a place *or* an event — one table serves all three, because identifiers carry their class (`Gen.Per.0003` vs `Gen.Pla.0002`).
-- **`volume` is separate from `page`.** Locators print as `2:47–49`, and page runs never collapse across a volume boundary.
-- **`mention_type`** — fix this list now and do not change it:
+- **`subject_ref`** points at a person, place *or* event — one table serves all three, because identifiers carry their class.
+- **`volume` separate from `page`**, for the reasons above.
+- **`mention_type`** — fix this list now and never change it mid-project:
 
   `named` · `discussed` · `speaks` · `quoted` · `depicted` · `authored`
 
-- **`confidence`** — `confirmed` / `reported` / `uncertain`. When unsure *which* person the text means, record the mention anyway with `uncertain` and put the literal words in `note`. Resolving it later is a query; recovering a mention you skipped means re-reading the volume.
+- **`confidence`** — `confirmed` / `reported` / `uncertain`. When unsure *which* person the text means, record it anyway as `uncertain` with the literal words in `note`. Resolving later is a query; recovering a skipped mention means re-reading the volume.
 
-### If the volumes are text
+### The typography already encodes some of this
 
-Generate candidates, do not type them. For each person in `persons.csv`, search every page for the surname and for each `name_variants` entry, and emit a provisional mention with `confidence: uncertain`. Then a human promotes, corrects or deletes.
+The Reader's Guide specifies that **bold** marks a genetically related family member or a child adopted by both parents; **regular type** marks a child adopted by a relative whose biological parents are not family; **bold on first appearance** marks someone cited as a source; **brackets** add a spouse's surname where no definitive surname exists, *"to facilitate indexing"*.
 
-Two things make this work far better than naive matching: GEDCOM usually carries **maiden names alongside married ones**, so you catch *Margarete Steiner* in volume 1 and *Margarete Hollander* in volume 3 as the same person; and the family is **closed and known**, so you are matching against a few hundred known names rather than doing open-world entity recognition.
-
-Expect it to be wrong often. The value is that confirming a proposed mention takes seconds while finding one takes minutes.
-
-### If the volumes are not text
-
-One volume at a time, one entity type at a time. People first — they are the spine, and places tend to arrive attached to them.
+If the PDFs carry formatting through extraction, some of `mention_type` can be derived rather than judged. Worth testing on one chapter before committing to a method — Volume I is 450 pages and 194 MB, so the text layer is there but image-heavy.
 
 ### Working with your grandmother
 
-Her irreplaceable contribution is **not** typing page numbers. It is the implicit knowledge: which Riva, whether these two Josefs are one man, why a name changed, who the unnamed woman in the photograph is.
+Her irreplaceable contribution is **not** typing page numbers. It is the knowledge written down nowhere: which Riva, whether these two Josefs are one man, why a name changed, who is unnamed in a photograph.
 
-Batch those questions. Keep a running list from the `note` column of uncertain mentions, and go through twenty at a time rather than interrupting per page.
+Batch those questions from the `note` column of uncertain mentions and work through twenty at a time, rather than interrupting per page.
 
 ---
 
 ## Phase 5 — Generate the index
 
 ```bash
-python3 recipes/make_index.py --dir ~/gen/tables --out ~/gen/index.md
+python3 recipes/make_index.py --dir ~/ig/tables --out ~/ig/index.md
 ```
 
 ```
-## People
-
-Hollander, Ilse  **1:47–49**, 1:50, *3:112*, 3:113
-Hollander, Josef  **2:12**
+Schwartz, Meshulam Feivish   **4:60–82**, 4:84, *4:179*
 ```
 
-Bold is a main discussion, italic an illustration, plain a passing mention — conventional index typography, driven entirely by `mention_type`.
+Bold is a main discussion, italic an illustration, plain a passing mention — conventional index typography, driven entirely by `mention_type`. Runs collapse within a volume and never across one.
 
 **Nobody maintains this file.** Regenerate it whenever the tables change; it cannot drift.
 
-If your grandmother wants someone kept out of the printed index — living relatives, a sensitive branch — set `access` on their row in `persons.csv` and:
+---
 
-```bash
-python3 recipes/make_index.py --dir ~/gen/tables --exclude-access family,restricted --out index-public.md
-```
+## Phase 6 — What the same tables give you for free
 
-They stay in the model. The restriction travels with the record instead of depending on anyone remembering it.
-
-### Check the graph holds
-
-```bash
-cp example/validate.py ~/gen/tables/ && (cd ~/gen/tables && python3 validate.py)
-```
-
-Every `_ref` resolves, or it names the ones that dangle.
+- **Kinship network** — `relations.csv` is already a 30,963-edge list. NetworkX, Gephi, D3.
+- **Co-occurrence network** — who shares pages. For a book called *Intertwining Generations*, this is close to the thesis, and it is a group-by over `mentions.csv`. The family-connections chart in the front matter is the hand-drawn version of exactly this.
+- **Migration map** — places reconciled, joined to birth and death places, across the Pale of Settlement and out of it.
+- **Timeline** — 1570 to 2026, with approximate dates honestly flagged.
+- **Coverage analysis** — people in the database with no mentions, or one. *Who is in the family but barely in the book.* Three lines of SQL, and probably the most interesting output of the whole exercise.
+- **Cross-volume threads** — people appearing in three or four volumes are, structurally, the connective tissue the title names.
 
 ---
 
-## Phase 6 — What else the same tables give you
+## Data-quality findings, for her
 
-None of this needs new data collection:
+Worth passing to your grandmother; none are urgent, all are easy while she still has Legacy open.
 
-- **Kinship network** — `relations.csv` is already an edge list. Feed it to NetworkX, Gephi or D3.
-- **Co-occurrence network** — who appears on the same pages. For a book about *intertwining* generations this is close to the thesis, and it is a group-by over `mentions.csv`.
-- **Migration map** — `places.csv` once reconciled, joined to birth and death places.
-- **Timeline** — births, marriages, deaths, from dates already parsed. Mind the approximate ones; they are flagged by an empty `*_year` beside a populated `*_date`.
-- **Coverage analysis** — people in the GEDCOM with no mentions at all, or one. *Who is in the family but barely in the book.* A three-line query, and probably the most interesting output of the whole exercise.
-- **Cross-volume threads** — people who appear in three of the four volumes are, structurally, the connective tissue the title refers to.
+- **424 placeholder surnames**: 244 `Unknown`, 146 `Not Known`, 30 `?`, 4 `Not known`. These are literal strings in the surname field, so they sort together and get counted as a family. They should be empty. The case difference between `Not Known` and `Not known` shows the convention drifted over time.
+- **48 individuals connected to nobody** — deliberate placeholders, or data loss?
+- **Spelling variants are deliberate, not errors.** The Reader's Guide is explicit: *"we have adhered to the spelling preference provided to us by the individual or his/her relatives."* Shvartz / Shwartz / Schwartz, Kachurin / Katzurin, Kupperman / Finzi. Link them as variants of one family name for indexing; **never normalise them away.**
+- **~7,649 individuals born 1935 or later with no death record** — probably living. Before anything is published, she needs to decide what `access` means for them. The `access` column is deliberately left empty by the converter rather than guessed.
 
 ---
 
@@ -196,22 +193,24 @@ None of this needs new data collection:
 
 | Who | What |
 |---|---|
-| **You** | Phases 0–3 and 5 entirely. The tooling, the parse, the place cleanup, the index generation, and anything in phase 6. |
-| **Your grandmother** | The `decision` column in `candidates.csv`, and the batched `uncertain` questions from phase 4. Nothing else. |
-| **Both** | The `mention_type` vocabulary, and what `access` means for living people. Decide these once, together, in writing. |
+| **You** | Phases 1, 3, 5 and 6 entirely; the matching pass in phase 2. |
+| **Your grandmother** | Adjudicating phase 2 matches the machine could not resolve; the batched `uncertain` questions from phase 4; the `access` decision for living people. |
+| **Both, once, in writing** | The `mention_type` vocabulary, and what `access` means. |
 
-If the four volumes map roughly onto the four families, phase 4 splits cleanly and you can pilot a single volume end to end before committing to all four. **Do that.** A full pass over one volume will teach you more about the conventions than any amount of planning.
+**Pilot one family end to end before committing to eleven.** Katzurin is a good candidate — 86 GEDCOM records, Volume I, bounded. A full pass over one family will teach you more about the conventions than any amount of planning.
 
 ---
 
 ## What not to do
 
-- **Do not make pages into documents.** A page is a locator. Mentions are relationships with their own properties; that is why `mentions.csv` exists. This is the one modelling decision that is expensive to undo.
-- **Do not normalise dates.** `ABT 1943` stays `ABT 1943`. An approximate date silently rounded to a precise one is a fabricated fact, and in genealogy it propagates into other people's research.
-- **Do not merge identities to tidy up.** Use `same_as` and keep both rows.
+- **Do not make pages into documents.** A page is a locator; mentions are relationships with their own properties. This is the one modelling decision that is expensive to undo.
+- **Do not normalise dates.** 536 of them are deliberately approximate.
+- **Do not normalise the spelling variants.** They are her research findings.
+- **Do not invent an identifier scheme.** The d'Aboville numbers are already in print.
+- **Do not interpret `_PPEXCLUDE`** until someone confirms what Legacy means by it.
 - **Do not re-run the converter over edited tables.** Fresh directory, then diff.
-- **Do not retype a name, ever.** A mention points at an identifier. The name lives in exactly one cell.
-- **Do not change the `mention_type` vocabulary mid-project.** If you must, re-pass the volumes already done.
+- **Do not retype a name, ever.** A mention points at an identifier; the name lives in exactly one cell.
+- **Do not change `mention_type` mid-project.**
 - **Do not skip an uncertain mention.** Record it with `confidence: uncertain` and the literal text in `note`.
 
 ---
@@ -219,23 +218,21 @@ If the four volumes map roughly onto the four families, phase 4 splits cleanly a
 ## Command reference
 
 ```bash
-# 1. parse
-python3 recipes/gedcom_to_tables.py ~/gen/gedcoms/*.ged --project Gen --out ~/gen/tables
+# parse
+python3 recipes/gedcom_to_tables.py hacohen20261214.ged --project IG --out ~/ig/tables
 
-# 2. reconcile  (after filling the `decision` column in candidates.csv)
-python3 recipes/apply_concordance.py --dir ~/gen/tables --dry-run
-python3 recipes/apply_concordance.py --dir ~/gen/tables
+# check
+cp example/validate.py ~/ig/tables/ && (cd ~/ig/tables && python3 validate.py)
 
-# 3. check
-cp example/validate.py ~/gen/tables/ && (cd ~/gen/tables && python3 validate.py)
-
-# 4. index
-python3 recipes/make_index.py --dir ~/gen/tables --out ~/gen/index.md
-python3 recipes/make_index.py --dir ~/gen/tables --exclude-access family,restricted --out ~/gen/index-public.md
+# index
+python3 recipes/make_index.py --dir ~/ig/tables --out ~/ig/index.md
+python3 recipes/make_index.py --dir ~/ig/tables --exclude-access family,restricted --out ~/ig/index-public.md
 ```
+
+`apply_concordance.py` is not needed for this project — it exists for the multi-GEDCOM case, where identities must be reconciled across files.
 
 ---
 
 ## The one-paragraph version
 
-Parse the four GEDCOMs into tables. Decide which people across the four families are the same human, and record that as `same_as` without deleting anything. Clean the place names. Then read the volumes and record one row per mention — person, volume, page, what kind of mention, how sure you are. The printed index is generated from that table and never maintained by hand. Everything else — the networks, the maps, the timeline, the question of who was left out — comes from the same four files, for free, because the model was built before the index rather than extracted from it.
+Find out whether the digital index already exists. Parse the GEDCOM into tables — that part is done and verified. Then connect the book to the database by filling in each person's printed d'Aboville number, family by family, since that is the identifier your grandmother already uses and it is already in print. Clean the place names. Then record one row per mention: person, volume, page, what kind of mention, how sure you are. The printed index is generated from that table and never maintained by hand. Everything else — the networks, the maps, the timeline, the question of who was left out — comes from the same files for free, because the model was built before the index rather than extracted from it.
