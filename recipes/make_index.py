@@ -5,8 +5,15 @@ The index is a *view* of the data, never a maintained document: run this again
 whenever mentions.csv changes and it cannot drift out of step.
 
 Expects, in one directory:
-  mentions.csv   id, subject_ref, page, mention_type, [chapter_ref, confidence, note]
+  mentions.csv   id, subject_ref, page, mention_type, [volume, chapter_ref, confidence, note]
   persons.csv / places.csv / events.csv ...  any table with an `id` column
+
+A `volume` column, if present, is kept separate from the page: locators print
+as `2:47-49` and page runs never collapse across a volume boundary.
+
+A `same_as` column on an authority table (written by apply_concordance.py)
+redirects an entry to its canonical row, so mentions recorded against either
+duplicate gather under one heading.
 
 `subject_ref` may point at any authority table — the identifier carries its own
 class (Gen.Per.0003 vs Gen.Pla.0002), so one mentions table serves them all.
@@ -44,7 +51,7 @@ def display_name(row):
 
 
 def load_authorities(directory):
-    """id -> (class_segment, display_name, access) from every CSV but mentions."""
+    """id -> (class_segment, display_name, access, same_as) from every CSV but mentions."""
     out = {}
     for path in sorted(glob.glob(os.path.join(directory, "*.csv"))):
         if os.path.basename(path) == "mentions.csv":
@@ -56,8 +63,18 @@ def load_authorities(directory):
                     continue
                 parts = rid.split(".")
                 cls = parts[1] if len(parts) >= 3 else ""
-                out[rid] = (cls, display_name(row), (row.get("access") or "").strip())
+                out[rid] = (cls, display_name(row), (row.get("access") or "").strip(),
+                            (row.get("same_as") or "").strip())
     return out
+
+
+def resolve(ref, auth):
+    """Follow same_as to the canonical id, defensively against cycles."""
+    seen = set()
+    while ref in auth and auth[ref][3] and auth[ref][3] not in seen:
+        seen.add(ref)
+        ref = auth[ref][3]
+    return ref
 
 
 def rank(mention_type):
@@ -65,29 +82,40 @@ def rank(mention_type):
     return 2 if t in MAJOR else 1 if t in FIGURE else 0
 
 
-def collapse(pages):
-    """[(page, rank)] -> formatted locator string, runs collapsed, marks preserved.
+def collapse(entries):
+    """[(volume, page, rank)] -> locator string, runs collapsed within each volume.
 
-    Consecutive pages are merged only when they carry the same mark, so a
-    main discussion never gets flattened into a run of passing mentions.
+    Consecutive pages are merged only when they carry the same mark, so a main
+    discussion never gets flattened into a run of passing mentions. Volumes are
+    kept apart: a run never spans a volume boundary.
     """
     best = {}
-    for page, r in pages:
-        best[page] = max(r, best.get(page, 0))
+    for vol, page, r in entries:
+        best[(vol, page)] = max(r, best.get((vol, page), 0))
 
     runs = []
-    for page in sorted(best):
-        r = best[page]
-        if runs and runs[-1][2] == r and page == runs[-1][1] + 1:
-            runs[-1][1] = page
+    for vol, page in sorted(best, key=lambda k: (vol_sort(k[0]), k[1])):
+        r = best[(vol, page)]
+        if runs and runs[-1][3] == r and runs[-1][0] == vol and page == runs[-1][2] + 1:
+            runs[-1][2] = page
         else:
-            runs.append([page, page, r])
+            runs.append([vol, page, page, r])
 
     out = []
-    for start, end, r in runs:
+    for vol, start, end, r in runs:
         span = str(start) if start == end else f"{start}–{end}"
+        span = f"{vol}:{span}" if vol else span
         out.append(f"**{span}**" if r == 2 else f"*{span}*" if r == 1 else span)
     return ", ".join(out)
+
+
+def vol_sort(v):
+    """Volumes sort numerically when they are numbers, alphabetically otherwise."""
+    try:
+        return (0, int(v), "")
+    except (TypeError, ValueError):
+        return (1, 0, str(v))
+
 
 
 def main():
@@ -115,6 +143,7 @@ def main():
             if ref not in auth:
                 unknown.add(ref)
                 continue
+            ref = resolve(ref, auth)
             if excluded and auth[ref][2] in excluded:
                 withheld.add(ref)
                 continue
@@ -124,7 +153,8 @@ def main():
             except ValueError:
                 bad_page += 1
                 continue
-            by_subject[ref].append((page, rank(row.get("mention_type"))))
+            by_subject[ref].append(((row.get("volume") or "").strip(), page,
+                                    rank(row.get("mention_type"))))
 
     lines = ["# Index", ""]
     seen_classes = {auth[r][0] for r in by_subject}
