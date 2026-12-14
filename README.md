@@ -60,7 +60,9 @@ The example also demonstrates the parts that are easy to get wrong — the Docum
 
 Applications of the method to specific shapes of material.
 
-- [`recipes/book-index.md`](recipes/book-index.md) — indexing a book. Why page numbers are *not* documents, the table shapes for mentions and kinship, and how a printed index falls out of the data. `recipes/make_index.py` generates it.
+- [`recipes/book-index.md`](recipes/book-index.md) — indexing a book. Why page numbers are *not* documents, the table shapes for mentions and kinship, and how a printed index falls out of the data.
+  - `recipes/gedcom_to_tables.py` — GEDCOM → `persons.csv`, `relations.csv`, `places.csv`, plus a `candidates.csv` of possible cross-file duplicates for a human to adjudicate. Dates are kept verbatim; identities are never merged automatically.
+  - `recipes/make_index.py` — generates the printed index from `mentions.csv`.
 
 ---
 

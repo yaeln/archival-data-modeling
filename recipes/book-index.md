@@ -25,13 +25,15 @@ What you are recording is a **mention**: *this person is named on this page*. Th
 ### `mentions.csv`
 
 ```
-id,subject_ref,page,mention_type,chapter_ref,confidence,note
-Gen.Men.00001,Gen.Per.0003,47,discussed,Gen.Cha.004,confirmed,
-Gen.Men.00002,Gen.Per.0003,48,named,Gen.Cha.004,confirmed,
-Gen.Men.00003,Gen.Pla.0002,47,named,Gen.Cha.004,confirmed,
-Gen.Men.00004,Gen.Per.0007,112,depicted,Gen.Cha.009,confirmed,in the group photograph
-Gen.Men.00005,Gen.Per.0011,63,named,Gen.Cha.005,uncertain,"""Aunt Riva"" — which Riva?"
+id,subject_ref,volume,page,mention_type,chapter_ref,confidence,note
+Gen.Men.00001,Gen.Per.0003,2,47,discussed,Gen.Cha.004,confirmed,
+Gen.Men.00002,Gen.Per.0003,2,48,named,Gen.Cha.004,confirmed,
+Gen.Men.00003,Gen.Pla.0002,2,47,named,Gen.Cha.004,confirmed,
+Gen.Men.00004,Gen.Per.0007,3,112,depicted,Gen.Cha.009,confirmed,in the group photograph
+Gen.Men.00005,Gen.Per.0011,1,63,named,Gen.Cha.005,uncertain,"""Aunt Riva"" — which Riva?"
 ```
+
+**`volume` is a separate column, not part of the page.** A multi-volume work locates by volume *and* page; keeping them apart means page runs still collapse correctly within a volume and never run across a volume boundary.
 
 **One table serves every entity type.** `subject_ref` points at a person, a place or an event indifferently, because the identifier carries its own class: `Gen.Per.0003` and `Gen.Pla.0002` are self-describing. That is the informative-identifier rule paying for itself — no separate `person_mentions` / `place_mentions` tables, no polymorphic mess.
 
@@ -54,6 +56,44 @@ Gen.Rel.0003,Gen.Per.0009,sibling_of,Gen.Per.0003,family account,reported
 
 Independent of the mentions table and far more valuable: this is the family graph. Note `source` — a page reference, or "family account", or "told to me by X". Where a claim comes from is part of the claim.
 
+## Starting from GEDCOM
+
+If the research already exists as GEDCOM — as genealogical work usually does — **the authority file is not something you build. You already have it.** GEDCOM carries every individual with a stable xref, names, dates, places, and the full parent/child/spouse structure. That is `persons.csv`, `relations.csv` and most of `places.csv`, for free.
+
+This reverses the workflow. Instead of reading the book and typing names as you meet them:
+
+```bash
+python3 recipes/gedcom_to_tables.py *.ged --project Gen --out ./tables
+```
+
+```
+persons.csv     every individual, with name variants, dates and places
+relations.csv   married_to and child_of, derived from the FAM records
+places.csv      every distinct PLAC string, deduplicated
+candidates.csv  people who may be the same human in two files
+```
+
+Then the only work left is `mentions.csv` — and even that gets easier, because you now hold every name the book might use. GEDCOM usually records maiden names alongside married ones, which is exactly what you need when the text says *Margarete Steiner* on page 12 and *Margarete Hollander* on page 240.
+
+### What the converter will not do, deliberately
+
+**It does not normalise dates.** `ABT 1943` and `BET 1903 AND 1906` are copied verbatim into `birth_date` / `death_date`; the `*_year` column is filled only when a single unambiguous four-digit year is present. An approximate date silently rounded into a precise one is a fabricated fact.
+
+**It does not merge people across files.** Four family GEDCOMs will overlap — families marry, and the same human appears in two researchers' files under two xrefs. GEDCOM has no way to say *this `@I45@` and that `@I203@` are one person*; only you do. So the converter assigns each file's individuals their own identifiers and writes `candidates.csv`:
+
+```
+id,person_a_ref,person_b_ref,name,a_source,b_source,a_birth,b_birth,signal,decision
+Gen.Cand.0001,Gen.Per.0003,Gen.Per.0004,Ilse Hollander,hollander.ged,weiss.ged,4 SEP 1928,4 SEP 1928,same birth year,
+```
+
+Fill in `decision` — `same` / `different` / `unsure` — and that file becomes the concordance between the four families. **It is the most valuable thing the method adds to the GEDCOM data**, because it is the one fact four separate genealogies cannot express and the book almost certainly depends on.
+
+**It keeps provenance.** Every row carries `source_file` and `source_xref`, so any value traces back to the GEDCOM it came from, and a correction can be pushed back to the right researcher.
+
+### Expect to clean places
+
+GEDCOM `PLAC` strings are free text, and genealogists are inconsistent. A real run will produce `Brno, Moravia, Czechoslovakia` and `Brno, Czechoslovakia` as two places, and literal junk like `Unknown` as a third. The converter deduplicates exact strings only — merging them is a judgement, so it leaves them for you, with the original in `source_string`. Reconcile against GeoNames or Wikidata and the map comes free.
+
 ## Generating the index
 
 `make_index.py` reads `persons.csv` and `mentions.csv` and writes a printable index — alphabetical by family name, page runs collapsed (`47–49`, not `47, 48, 49`), main discussions in bold.
@@ -75,7 +115,8 @@ That the index *falls out* is the point. Nobody maintains it; it is regenerated 
 
 ## Practical notes for working through a book
 
-- **Build `persons.csv` first, as you read.** Every new name gets a row immediately, even if all you know is the name. Merging duplicates later is easy; splitting a conflated person is not.
+- **If you have GEDCOM, start there** (above) — `persons.csv` arrives built. Without it, build `persons.csv` as you read: every new name gets a row immediately, even if all you know is the name. Merging duplicates later is easy; splitting a conflated person is not.
+- **Adjudicate `candidates.csv` early.** Every mention you record against the wrong one of two duplicate people has to be found again later.
 - **Record the mention even when the identity is unsure.** Set `confidence: uncertain` and write what the text actually said in `note`. Resolving it later is a query; recovering a mention you skipped means re-reading.
 - **One pass per entity type is often easier than one pass for everything** — people first, then places.
 - **Never retype a name.** The mention points at an identifier; the name itself lives in exactly one cell, in `persons.csv`.
