@@ -1,0 +1,6 @@
+id,entity_type,title,doc_class,doc_types,creator_ref,recipient_ref,mentions_refs,creation_place_ref,date,language,access
+Fam.Doc.0001,document,Letter from Josef to Margarete,arkivo:CommunicationDocument,letter,Fam.Per.0002,Fam.Per.0001,Fam.Per.0003,Fam.Pla.0001,1939-03-21,de,restricted
+Fam.Doc.0002,document,Workshop ledger 1936-1938,arkivo:FinancialDocument,ledger|table,Fam.Per.0002,,,Fam.Pla.0004,1938,de,research
+Fam.Doc.0003,document,Travel permit,bibo:LegalDocument,form|stamped,,Fam.Per.0001,Fam.Per.0003|Fam.Per.0001,Fam.Pla.0001,1939-03-10,de,public
+Fam.Doc.0004,document,Blank travel permit form,arkivo:Ephemera,form,,,,Fam.Pla.0001,1938,de,public
+Fam.Doc.0005,document,Family photograph on the workshop steps,dctype:Image,photograph,,,Fam.Per.0001|Fam.Per.0002|Fam.Per.0003,Fam.Pla.0004,1937,,public

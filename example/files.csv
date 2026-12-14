@@ -1,0 +1,7 @@
+id,entity_type,document_ref,file_role,format,pages,captured_on
+Fam.Fil.0001,file,Fam.Doc.0001,recto scan,image/tiff,1,2024-02-11
+Fam.Fil.0002,file,Fam.Doc.0001,verso scan,image/tiff,1,2024-02-11
+Fam.Fil.0003,file,Fam.Doc.0001,transcription,text/plain,,2024-03-02
+Fam.Fil.0004,file,Fam.Doc.0002,full scan,application/pdf,84,2024-02-14
+Fam.Fil.0005,file,Fam.Doc.0005,master scan,image/tiff,1,2024-02-11
+Fam.Fil.0006,file,Fam.Doc.0005,web derivative,image/jpeg,1,2024-02-11

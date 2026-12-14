@@ -1,0 +1,6 @@
+id,entity_type,person_ref,event_ref,role,status,status_asserted_on,source,confidence
+Fam.Rol.0001,participation,Fam.Per.0001,Fam.Evt.0001,traveller,arrived,1939-04-02,arrival record,confirmed
+Fam.Rol.0002,participation,Fam.Per.0003,Fam.Evt.0001,traveller,arrived,1939-04-02,arrival record,confirmed
+Fam.Rol.0003,participation,Fam.Per.0002,Fam.Evt.0001,traveller,did not travel,1939-04-02,family account,reported
+Fam.Rol.0004,participation,Fam.Per.0002,Fam.Evt.0002,proprietor,,,ledger,confirmed
+Fam.Rol.0005,participation,Fam.Per.0004,Fam.Evt.0001,named in account,unverified,1972-01-01,family account,uncertain

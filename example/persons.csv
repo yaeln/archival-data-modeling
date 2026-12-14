@@ -1,0 +1,6 @@
+id,entity_type,given_name,family_name,birth_year,death_year,birthplace_ref,confidence
+Fam.Per.0001,person,Margarete,Hollander,1901,1986,Fam.Pla.0002,confirmed
+Fam.Per.0002,person,Josef,Hollander,1897,1943,Fam.Pla.0001,confirmed
+Fam.Per.0003,person,Ilse,Hollander,1928,,Fam.Pla.0001,confirmed
+Fam.Per.0004,person,Anna,Weiss,1905,,,reported
+Fam.Per.0005,person,Karl,Hollander,1931,1931,Fam.Pla.0001,confirmed

@@ -1,0 +1,5 @@
+id,entity_type,name,place_type,country,wikidata_qid,latitude,longitude
+Fam.Pla.0001,place,Brno,city,CZ,,,
+Fam.Pla.0002,place,Olomouc,city,CZ,,,
+Fam.Pla.0003,place,Manchester,city,GB,,,
+Fam.Pla.0004,place,Hollander workshop,workshop,CZ,,,

@@ -1,0 +1,4 @@
+id,entity_type,label,event_scope,start_date,end_date,place_ref
+Fam.Evt.0001,event,Emigration to England,family,1939-03-14,1939-04-02,Fam.Pla.0003
+Fam.Evt.0002,event,Closure of the workshop,business,1938-11-20,,Fam.Pla.0004
+Fam.Evt.0003,event,Margarete and Josef marry,family,1926-06-09,,Fam.Pla.0001
